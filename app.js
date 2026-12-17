@@ -37,6 +37,7 @@ function normalizeSocialUrl(platform, raw) {
   if (platform === 'ig') return `https://instagram.com/${clean}`;
   if (platform === 'fb') return `https://facebook.com/${clean}`;
   if (platform === 'tt') return `https://tiktok.com/@${clean}`;
+  if (platform === 'locket') return `https://locket.cam/${clean}`;
   return val;
 }
 
@@ -76,6 +77,7 @@ let state = {
   editing: false,
   pendingFile: null,
   photoUrlDraft: '',
+  reportingTarget: null,
 };
 
 const els = {
@@ -121,6 +123,10 @@ const els = {
   deleteProfileBtn: document.getElementById('deleteProfileBtn'),
   matchModal: document.getElementById('matchModal'),
   matchModalText: document.getElementById('matchModalText'),
+  reportModal: document.getElementById('reportModal'),
+  reportTargetText: document.getElementById('reportTargetText'),
+  reportReason: document.getElementById('reportReason'),
+  confirmReportBtn: document.getElementById('confirmReportBtn'),
 };
 
 function switchTab(name) {
@@ -159,6 +165,7 @@ function buildSocialLinks(container, record) {
     { key: 'ig', label: 'Instagram' },
     { key: 'fb', label: 'Facebook' },
     { key: 'tt', label: 'TikTok' },
+    { key: 'locket', label: 'Locket' },
   ].forEach(({ key, label }) => {
     const url = normalizeSocialUrl(key, record[key]);
     if (!url) return;
@@ -216,6 +223,7 @@ function renderProfileSection() {
     document.getElementById('ig').value = p.ig || '';
     document.getElementById('fb').value = p.fb || '';
     document.getElementById('tt').value = p.tt || '';
+    document.getElementById('locket').value = p.locket || '';
   }
 
   setPhotoBox(els.photoPreviewImg, els.photoPreviewEmpty, null, state.photoUrlDraft, '');
@@ -278,9 +286,17 @@ function renderMatches() {
       span.textContent = txt;
       tags.appendChild(span);
     });
+    const titleRow = document.createElement('div');
+    titleRow.className = 'card-top-row';
     const title = document.createElement('h3');
     title.textContent = m.nickname;
-    headInfo.append(tags, title);
+    const repBtn = document.createElement('button');
+    repBtn.type = 'button';
+    repBtn.className = 'report-link';
+    repBtn.textContent = '🚩 Báo xấu';
+    repBtn.addEventListener('click', () => openReportModal(m));
+    titleRow.append(title, repBtn);
+    headInfo.append(tags, titleRow);
     head.appendChild(headInfo);
 
     const bio = document.createElement('p');
@@ -360,6 +376,46 @@ els.removePhotoBtn.addEventListener('click', () => {
   els.removePhotoBtn.classList.add('hidden');
 });
 
+function openReportModal(target) {
+  state.reportingTarget = target;
+  els.reportTargetText.textContent = `Báo cáo hồ sơ "${target.nickname}". Hồ sơ có nhiều người báo cáo sẽ tự động bị ẩn.`;
+  els.reportModal.classList.remove('hidden');
+}
+
+document.getElementById('reportCardBtn').addEventListener('click', () => {
+  if (state.feed.length) openReportModal(state.feed[0]);
+});
+
+document.getElementById('cancelReportBtn').addEventListener('click', () => {
+  state.reportingTarget = null;
+  els.reportModal.classList.add('hidden');
+});
+
+els.confirmReportBtn.addEventListener('click', async () => {
+  if (!state.reportingTarget) return;
+  els.confirmReportBtn.disabled = true;
+  const targetId = state.reportingTarget.id;
+  const { error } = await sb.rpc('report_profile', {
+    p_token: state.token,
+    p_target_id: targetId,
+    p_reason: els.reportReason.value,
+  });
+  els.confirmReportBtn.disabled = false;
+
+  if (error) {
+    alert('Không gửi được báo cáo: ' + error.message);
+    return;
+  }
+
+  state.reportingTarget = null;
+  els.reportModal.classList.add('hidden');
+  state.feed = state.feed.filter((x) => x.id !== targetId);
+  state.matches = state.matches.filter((x) => x.id !== targetId);
+  renderDiscover();
+  renderMatches();
+  alert('Đã gửi báo cáo và ẩn hồ sơ này khỏi danh sách của bạn.');
+});
+
 els.profileForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   els.formMsg.textContent = '';
@@ -367,8 +423,9 @@ els.profileForm.addEventListener('submit', async (e) => {
   const ig = document.getElementById('ig').value.trim();
   const fb = document.getElementById('fb').value.trim();
   const tt = document.getElementById('tt').value.trim();
-  if (!ig && !fb && !tt) {
-    els.formMsg.textContent = 'Vui lòng nhập ít nhất 1 kênh Instagram, Facebook hoặc TikTok.';
+  const locket = document.getElementById('locket').value.trim();
+  if (!ig && !fb && !tt && !locket) {
+    els.formMsg.textContent = 'Vui lòng nhập ít nhất 1 kênh Instagram, Facebook, TikTok hoặc Locket.';
     return;
   }
 
@@ -400,6 +457,7 @@ els.profileForm.addEventListener('submit', async (e) => {
       p_ig: ig,
       p_fb: fb,
       p_tt: tt,
+      p_locket: locket,
     });
     if (error) throw error;
 

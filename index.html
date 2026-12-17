@@ -12,7 +12,7 @@
     <header class="topbar">
       <div>
         <h1 class="brand">CNDA · Ghép Đôi</h1>
-        <p class="subtitle">Chỉ mở IG / FB / TikTok khi cả 2 cùng bấm Thích</p>
+        <p class="subtitle">Chỉ mở IG / FB / TikTok / Locket khi cả 2 cùng bấm Thích</p>
       </div>
       <div class="stats-pill" id="statsPill">Đang tải...</div>
     </header>
@@ -28,16 +28,19 @@
       <section id="tab-discover" class="panel active">
         <div id="discoverNeedProfile" class="card empty-card hidden">
           <h2>Đăng thẻ của bạn trước nhé</h2>
-          <p>Chỉ mất 15 giây, không cần mật khẩu hay email. Thêm ảnh, Khoa/Khóa và ít nhất 1 kênh IG/FB/TikTok (được ẩn mặc định).</p>
+          <p>Chỉ mất 15 giây, không cần mật khẩu hay email. Thêm ảnh, Khoa/Khóa và ít nhất 1 kênh IG/FB/TikTok/Locket (được ẩn mặc định).</p>
           <button class="btn primary" id="goCreateProfileBtn">Đăng profile ngay</button>
         </div>
 
         <div id="discoverCardWrap" class="hidden">
           <article class="card profile-card" id="currentCard">
-            <div class="card-tags">
-              <span class="tag" id="cardFaculty"></span>
-              <span class="tag" id="cardCohort"></span>
-              <span class="tag goal-tag" id="cardGoal"></span>
+            <div class="card-top-row">
+              <div class="card-tags">
+                <span class="tag" id="cardFaculty"></span>
+                <span class="tag" id="cardCohort"></span>
+                <span class="tag goal-tag" id="cardGoal"></span>
+              </div>
+              <button type="button" class="report-link" id="reportCardBtn" title="Báo xấu / Giả mạo">🚩 Báo xấu</button>
             </div>
             <h2 class="card-name" id="cardName"></h2>
             <p class="card-gender" id="cardGender"></p>
@@ -52,7 +55,7 @@
             </div>
 
             <p class="card-bio" id="cardBio"></p>
-            <div class="lock-notice">🔒 IG / FB / TikTok sẽ tự mở khóa nếu cả 2 cùng bấm Thích</div>
+            <div class="lock-notice">🔒 IG / FB / TikTok / Locket sẽ tự mở khóa nếu cả 2 cùng bấm Thích</div>
           </article>
 
           <div class="actions">
@@ -175,6 +178,10 @@
               <option value="Bạn chạy deadline">Bạn chạy deadline</option>
               <option value="Đi chơi / Sự kiện">Đi chơi / Sự kiện</option>
               <option value="Kết bạn mới">Kết bạn mới</option>
+              <option value="Chơi Liên Quân">Chơi Liên Quân</option>
+              <option value="Chơi Free Fire">Chơi Free Fire</option>
+              <option value="Chơi Valorant">Chơi Valorant</option>
+              <option value="Chơi LoL">Chơi LoL</option>
             </select>
           </label>
 
@@ -196,6 +203,10 @@
             <label>
               TikTok
               <input type="text" id="tt" maxlength="100" placeholder="@username hoặc link tiktok.com/..." />
+            </label>
+            <label>
+              Locket
+              <input type="text" id="locket" maxlength="100" placeholder="@username hoặc link locket.cam/..." />
             </label>
           </div>
 
@@ -237,6 +248,26 @@
       <div class="modal-actions">
         <button class="btn ghost" id="closeModalBtn">Xem tiếp</button>
         <button class="btn primary" id="goMatchesBtn">Xem liên hệ ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Modal -->
+  <div id="reportModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box report-box">
+      <h2>Báo xấu / Giả mạo</h2>
+      <p class="hint" id="reportTargetText">Chọn lý do báo cáo hồ sơ này. Hồ sơ bị nhiều người báo cáo sẽ tự động ẩn.</p>
+      <label class="report-label">
+        Lý do
+        <select id="reportReason">
+          <option value="Giả mạo người khác / Dùng ảnh giả">Giả mạo người khác / Dùng ảnh giả</option>
+          <option value="Spam / Quảng cáo / Kéo tương tác">Spam / Quảng cáo / Kéo tương tác</option>
+          <option value="Ngôn từ không phù hợp / Quấy rối">Ngôn từ không phù hợp / Quấy rối</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="cancelReportBtn">Hủy</button>
+        <button type="button" class="btn danger-solid" id="confirmReportBtn">Gửi báo cáo</button>
       </div>
     </div>
   </div>
