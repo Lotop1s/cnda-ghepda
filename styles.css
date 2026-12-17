@@ -456,6 +456,17 @@ textarea:focus {
   margin-bottom: 8px;
 }
 
+.match-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.match-actions-inline {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .match-thumb {
   width: 56px;
   height: 56px;

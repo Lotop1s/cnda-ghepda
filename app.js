@@ -290,12 +290,23 @@ function renderMatches() {
     titleRow.className = 'card-top-row';
     const title = document.createElement('h3');
     title.textContent = m.nickname;
+    const inlineActions = document.createElement('div');
+    inlineActions.className = 'match-actions-inline';
+
+    const unmatchBtn = document.createElement('button');
+    unmatchBtn.type = 'button';
+    unmatchBtn.className = 'report-link';
+    unmatchBtn.textContent = 'Hủy ghép';
+    unmatchBtn.addEventListener('click', () => handleUnmatch(m, unmatchBtn));
+
     const repBtn = document.createElement('button');
     repBtn.type = 'button';
     repBtn.className = 'report-link';
     repBtn.textContent = '🚩 Báo xấu';
     repBtn.addEventListener('click', () => openReportModal(m));
-    titleRow.append(title, repBtn);
+
+    inlineActions.append(unmatchBtn, repBtn);
+    titleRow.append(title, inlineActions);
     headInfo.append(tags, titleRow);
     head.appendChild(headInfo);
 
@@ -375,6 +386,24 @@ els.removePhotoBtn.addEventListener('click', () => {
   setPhotoBox(els.photoPreviewImg, els.photoPreviewEmpty, null, '', '');
   els.removePhotoBtn.classList.add('hidden');
 });
+
+async function handleUnmatch(target, btn) {
+  if (!confirm(`Bạn muốn hủy ghép đôi với "${target.nickname}"?`)) return;
+  btn.disabled = true;
+  const { error } = await sb.rpc('unmatch_profile', {
+    p_token: state.token,
+    p_target_id: target.id,
+  });
+  btn.disabled = false;
+
+  if (error) {
+    alert('Không hủy ghép được: ' + error.message);
+    return;
+  }
+
+  addSkippedId(target.id);
+  await loadAll();
+}
 
 function openReportModal(target) {
   state.reportingTarget = target;
