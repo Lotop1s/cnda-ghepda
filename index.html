@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNDA · Ghép Đôi Sinh Viên</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1 class="brand">CNDA · Ghép Đôi</h1>
+        <p class="subtitle">Chỉ mở IG / FB / TikTok khi cả 2 cùng bấm Thích</p>
+      </div>
+      <div class="stats-pill" id="statsPill">Đang tải...</div>
+    </header>
+
+    <nav class="tabs" aria-label="Điều hướng">
+      <button class="tab active" data-tab="discover">Khám phá</button>
+      <button class="tab" data-tab="matches">Đã ghép <span class="badge hidden" id="matchBadge">0</span></button>
+      <button class="tab" data-tab="profile">Hồ sơ</button>
+    </nav>
+
+    <main>
+      <!-- Tab 1: Khám phá -->
+      <section id="tab-discover" class="panel active">
+        <div id="discoverNeedProfile" class="card empty-card hidden">
+          <h2>Tạo thẻ của bạn trước nhé</h2>
+          <p>Chỉ mất 15 giây, không cần mật khẩu hay email. Nhập Biệt danh, Khoa/Khóa và ít nhất 1 kênh IG/FB/TikTok (được ẩn mặc định).</p>
+          <button class="btn primary" id="goCreateProfileBtn">Tạo thẻ ngay</button>
+        </div>
+
+        <div id="discoverCardWrap" class="hidden">
+          <article class="card profile-card" id="currentCard">
+            <div class="card-tags">
+              <span class="tag" id="cardFaculty"></span>
+              <span class="tag" id="cardCohort"></span>
+              <span class="tag goal-tag" id="cardGoal"></span>
+            </div>
+            <h2 class="card-name" id="cardName"></h2>
+            <p class="card-gender" id="cardGender"></p>
+            <p class="card-bio" id="cardBio"></p>
+            <div class="lock-notice">🔒 IG / FB / TikTok sẽ tự mở khóa nếu cả 2 cùng bấm Thích</div>
+          </article>
+
+          <div class="actions">
+            <button class="btn ghost" id="skipBtn">Bỏ qua</button>
+            <button class="btn primary" id="likeBtn">Thích ❤️</button>
+          </div>
+        </div>
+
+        <div id="discoverEmpty" class="card empty-card hidden">
+          <h2>Đã xem hết thẻ hiện có</h2>
+          <p>Rủ thêm bạn bè trong trường vào tạo thẻ hoặc bấm làm mới để kiểm tra thẻ mới nhé.</p>
+          <button class="btn ghost" id="refreshFeedBtn">Làm mới danh sách</button>
+        </div>
+      </section>
+
+      <!-- Tab 2: Đã ghép -->
+      <section id="tab-matches" class="panel">
+        <div id="matchesList" class="matches-list"></div>
+        <div id="matchesEmpty" class="card empty-card hidden">
+          <h2>Chưa có lượt ghép đôi nào</h2>
+          <p>Khi bạn và đối phương cùng bấm Thích nhau, link IG / FB / TikTok sẽ hiện ngay tại đây.</p>
+        </div>
+      </section>
+
+      <!-- Tab 3: Hồ sơ -->
+      <section id="tab-profile" class="panel">
+        <form id="profileForm" class="card form-card">
+          <h2 id="formTitle">Tạo thẻ hồ sơ</h2>
+          <p class="hint">Không cần mật khẩu. Trình duyệt sẽ tự nhớ hồ sơ của bạn.</p>
+
+          <label>
+            Biệt danh *
+            <input type="text" id="nickname" maxlength="40" placeholder="Ví dụ: Mèo Lười, Minh K18..." required />
+          </label>
+
+          <div class="row-2">
+            <label>
+              Khoa *
+              <input type="text" id="faculty" maxlength="50" placeholder="Tự nhập khoa của bạn" required />
+            </label>
+            <label>
+              Khóa *
+              <input type="text" id="cohort" maxlength="20" placeholder="Ví dụ: K18, K19..." required />
+            </label>
+          </div>
+
+          <div class="row-2">
+            <label>
+              Giới tính của bạn
+              <select id="gender">
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </label>
+            <label>
+              Muốn ghép với
+              <select id="lookingFor">
+                <option value="Tất cả">Tất cả</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Nam">Nam</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            Mục đích tham gia
+            <select id="goal">
+              <option value="Tìm người yêu">Tìm người yêu</option>
+              <option value="Bạn chạy deadline">Bạn chạy deadline</option>
+              <option value="Đi chơi / Sự kiện">Đi chơi / Sự kiện</option>
+              <option value="Kết bạn mới">Kết bạn mới</option>
+            </select>
+          </label>
+
+          <label>
+            Giới thiệu ngắn (tối đa 200 ký tự)
+            <textarea id="bio" rows="3" maxlength="200" placeholder="Sở thích, gu nói chuyện hoặc 1 câu mở lời..."></textarea>
+          </label>
+
+          <div class="social-group">
+            <p class="social-title">Mạng xã hội (nhập ít nhất 1 kênh — chỉ mở khi đã Match)</p>
+            <label>
+              Instagram
+              <input type="text" id="ig" maxlength="100" placeholder="@username hoặc link instagram.com/..." />
+            </label>
+            <label>
+              Facebook
+              <input type="text" id="fb" maxlength="150" placeholder="Link facebook.com/... hoặc username" />
+            </label>
+            <label>
+              TikTok
+              <input type="text" id="tt" maxlength="100" placeholder="@username hoặc link tiktok.com/..." />
+            </label>
+          </div>
+
+          <p class="form-msg" id="formMsg"></p>
+          <button type="submit" class="btn primary full" id="saveProfileBtn">Lưu thẻ hồ sơ</button>
+        </form>
+
+        <div class="card recovery-card">
+          <h3>Mã khôi phục cá nhân</h3>
+          <p class="hint">Lưu mã này lại nếu bạn muốn mở lại thẻ của mình trên điện thoại/trình duyệt khác.</p>
+          <div class="code-row">
+            <code id="myTokenDisplay"></code>
+            <button type="button" class="btn ghost small" id="copyTokenBtn">Sao chép</button>
+          </div>
+
+          <details class="restore-details">
+            <summary>Đã có mã từ máy khác? Nhấn để khôi phục</summary>
+            <div class="restore-row">
+              <input type="text" id="restoreTokenInput" placeholder="Dán mã khôi phục vào đây" />
+              <button type="button" class="btn ghost small" id="restoreTokenBtn">Khôi phục</button>
+            </div>
+          </details>
+
+          <button type="button" class="btn danger small hidden" id="deleteProfileBtn">Xóa hồ sơ khỏi hệ thống</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Match Popup -->
+  <div id="matchModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-emoji">🎉</div>
+      <h2>Ghép đôi thành công!</h2>
+      <p id="matchModalText">Hai bạn đã cùng bấm Thích nhau. Link mạng xã hội đã được mở khóa.</p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="closeModalBtn">Xem tiếp</button>
+        <button class="btn primary" id="goMatchesBtn">Xem liên hệ ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
