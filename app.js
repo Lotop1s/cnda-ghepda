@@ -40,11 +40,42 @@ function normalizeSocialUrl(platform, raw) {
   return val;
 }
 
+// Resize & compress image in browser so uploads stay fast and lightweight
+function compressImage(file, maxSide = 900, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Không nén được ảnh'))),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Không đọc được file ảnh'));
+    };
+    img.src = url;
+  });
+}
+
 let state = {
   token: getOrCreateToken(),
   profile: null,
   feed: [],
   matches: [],
+  editing: false,
+  pendingFile: null,
+  photoUrlDraft: '',
 };
 
 const els = {
@@ -60,14 +91,32 @@ const els = {
   cardGoal: document.getElementById('cardGoal'),
   cardName: document.getElementById('cardName'),
   cardGender: document.getElementById('cardGender'),
+  cardPhotoImg: document.getElementById('cardPhotoImg'),
+  cardPhotoPlaceholder: document.getElementById('cardPhotoPlaceholder'),
+  cardInitial: document.getElementById('cardInitial'),
   cardBio: document.getElementById('cardBio'),
   skipBtn: document.getElementById('skipBtn'),
   likeBtn: document.getElementById('likeBtn'),
   matchesList: document.getElementById('matchesList'),
   matchesEmpty: document.getElementById('matchesEmpty'),
+  profileViewWrap: document.getElementById('profileViewWrap'),
+  myTags: document.getElementById('myTags'),
+  myName: document.getElementById('myName'),
+  myMeta: document.getElementById('myMeta'),
+  myPhotoImg: document.getElementById('myPhotoImg'),
+  myPhotoPlaceholder: document.getElementById('myPhotoPlaceholder'),
+  myInitial: document.getElementById('myInitial'),
+  myBio: document.getElementById('myBio'),
+  mySocialList: document.getElementById('mySocialList'),
   profileForm: document.getElementById('profileForm'),
   formTitle: document.getElementById('formTitle'),
   formMsg: document.getElementById('formMsg'),
+  saveProfileBtn: document.getElementById('saveProfileBtn'),
+  cancelEditBtn: document.getElementById('cancelEditBtn'),
+  photoInput: document.getElementById('photoInput'),
+  photoPreviewImg: document.getElementById('photoPreviewImg'),
+  photoPreviewEmpty: document.getElementById('photoPreviewEmpty'),
+  removePhotoBtn: document.getElementById('removePhotoBtn'),
   myTokenDisplay: document.getElementById('myTokenDisplay'),
   deleteProfileBtn: document.getElementById('deleteProfileBtn'),
   matchModal: document.getElementById('matchModal'),
@@ -84,32 +133,93 @@ els.tabs.forEach((btn) => {
 });
 
 document.getElementById('goCreateProfileBtn').addEventListener('click', () => switchTab('profile'));
+document.getElementById('goExploreBtn').addEventListener('click', () => switchTab('discover'));
 document.getElementById('closeModalBtn').addEventListener('click', () => els.matchModal.classList.add('hidden'));
 document.getElementById('goMatchesBtn').addEventListener('click', () => {
   els.matchModal.classList.add('hidden');
   switchTab('matches');
 });
 
-function renderProfileForm() {
+function setPhotoBox(imgEl, placeholderEl, initialEl, photoUrl, nickname) {
+  if (photoUrl) {
+    imgEl.src = photoUrl;
+    imgEl.classList.remove('hidden');
+    placeholderEl.classList.add('hidden');
+  } else {
+    imgEl.removeAttribute('src');
+    imgEl.classList.add('hidden');
+    placeholderEl.classList.remove('hidden');
+    if (initialEl) initialEl.textContent = (nickname || '?').trim().charAt(0).toUpperCase();
+  }
+}
+
+function buildSocialLinks(container, record) {
+  container.innerHTML = '';
+  [
+    { key: 'ig', label: 'Instagram' },
+    { key: 'fb', label: 'Facebook' },
+    { key: 'tt', label: 'TikTok' },
+  ].forEach(({ key, label }) => {
+    const url = normalizeSocialUrl(key, record[key]);
+    if (!url) return;
+    const a = document.createElement('a');
+    a.className = 'social-btn';
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = `${label} ↗`;
+    container.appendChild(a);
+  });
+}
+
+function renderProfileSection() {
   els.myTokenDisplay.textContent = state.token;
   const p = state.profile;
-  if (!p) {
-    els.formTitle.textContent = 'Tạo thẻ hồ sơ';
-    els.deleteProfileBtn.classList.add('hidden');
+  const showForm = !p || state.editing;
+
+  els.profileViewWrap.classList.toggle('hidden', showForm);
+  els.profileForm.classList.toggle('hidden', !showForm);
+  els.deleteProfileBtn.classList.toggle('hidden', !p);
+
+  if (p && !showForm) {
+    els.myTags.innerHTML = '';
+    [p.faculty, p.cohort, p.goal].forEach((txt, idx) => {
+      const span = document.createElement('span');
+      span.className = idx === 2 ? 'tag goal-tag' : 'tag';
+      span.textContent = txt;
+      els.myTags.appendChild(span);
+    });
+    els.myName.textContent = p.nickname;
+    els.myMeta.textContent = `${p.gender} • Muốn ghép: ${p.looking_for}`;
+    setPhotoBox(els.myPhotoImg, els.myPhotoPlaceholder, els.myInitial, p.photo_url, p.nickname);
+    els.myBio.textContent = p.bio || 'Chưa viết giới thiệu ngắn.';
+    buildSocialLinks(els.mySocialList, p);
     return;
   }
-  els.formTitle.textContent = 'Cập nhật thẻ hồ sơ';
-  els.deleteProfileBtn.classList.remove('hidden');
-  document.getElementById('nickname').value = p.nickname || '';
-  document.getElementById('faculty').value = p.faculty || '';
-  document.getElementById('cohort').value = p.cohort || '';
-  document.getElementById('gender').value = p.gender || 'Nam';
-  document.getElementById('lookingFor').value = p.looking_for || 'Tất cả';
-  document.getElementById('goal').value = p.goal || 'Tìm người yêu';
-  document.getElementById('bio').value = p.bio || '';
-  document.getElementById('ig').value = p.ig || '';
-  document.getElementById('fb').value = p.fb || '';
-  document.getElementById('tt').value = p.tt || '';
+
+  // Populate form
+  if (!p) {
+    els.formTitle.textContent = 'Đăng profile của bạn';
+    els.saveProfileBtn.textContent = 'Đăng profile';
+    els.cancelEditBtn.classList.add('hidden');
+  } else {
+    els.formTitle.textContent = 'Chỉnh sửa trang cá nhân';
+    els.saveProfileBtn.textContent = 'Lưu thay đổi';
+    els.cancelEditBtn.classList.remove('hidden');
+    document.getElementById('nickname').value = p.nickname || '';
+    document.getElementById('faculty').value = p.faculty || '';
+    document.getElementById('cohort').value = p.cohort || '';
+    document.getElementById('gender').value = p.gender || 'Nam';
+    document.getElementById('lookingFor').value = p.looking_for || 'Tất cả';
+    document.getElementById('goal').value = p.goal || 'Tìm người yêu';
+    document.getElementById('bio').value = p.bio || '';
+    document.getElementById('ig').value = p.ig || '';
+    document.getElementById('fb').value = p.fb || '';
+    document.getElementById('tt').value = p.tt || '';
+  }
+
+  setPhotoBox(els.photoPreviewImg, els.photoPreviewEmpty, null, state.photoUrlDraft, '');
+  els.removePhotoBtn.classList.toggle('hidden', !state.photoUrlDraft);
 }
 
 function renderDiscover() {
@@ -132,6 +242,7 @@ function renderDiscover() {
   els.cardGoal.textContent = card.goal;
   els.cardName.textContent = card.nickname;
   els.cardGender.textContent = `Giới tính: ${card.gender}`;
+  setPhotoBox(els.cardPhotoImg, els.cardPhotoPlaceholder, els.cardInitial, card.photo_url, card.nickname);
   els.cardBio.textContent = card.bio || 'Chưa viết giới thiệu ngắn.';
   els.discoverCardWrap.classList.remove('hidden');
 }
@@ -148,6 +259,17 @@ function renderMatches() {
     const item = document.createElement('article');
     item.className = 'card match-item';
 
+    const head = document.createElement('div');
+    head.className = 'match-head';
+    if (m.photo_url) {
+      const thumb = document.createElement('img');
+      thumb.className = 'match-thumb';
+      thumb.src = m.photo_url;
+      thumb.alt = m.nickname;
+      head.appendChild(thumb);
+    }
+
+    const headInfo = document.createElement('div');
     const tags = document.createElement('div');
     tags.className = 'card-tags';
     [m.faculty, m.cohort, m.goal].forEach((txt, idx) => {
@@ -156,9 +278,10 @@ function renderMatches() {
       span.textContent = txt;
       tags.appendChild(span);
     });
-
     const title = document.createElement('h3');
     title.textContent = m.nickname;
+    headInfo.append(tags, title);
+    head.appendChild(headInfo);
 
     const bio = document.createElement('p');
     bio.className = 'hint';
@@ -166,24 +289,9 @@ function renderMatches() {
 
     const links = document.createElement('div');
     links.className = 'match-links';
+    buildSocialLinks(links, m);
 
-    [
-      { key: 'ig', label: 'Instagram' },
-      { key: 'fb', label: 'Facebook' },
-      { key: 'tt', label: 'TikTok' },
-    ].forEach(({ key, label }) => {
-      const url = normalizeSocialUrl(key, m[key]);
-      if (!url) return;
-      const a = document.createElement('a');
-      a.className = 'social-btn';
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.textContent = `Mở ${label} ↗`;
-      links.appendChild(a);
-    });
-
-    item.append(tags, title, bio, links);
+    item.append(head, bio, links);
     els.matchesList.appendChild(item);
   });
 }
@@ -197,10 +305,12 @@ async function loadAll() {
   }
 
   state.profile = meData.profile;
+  state.photoUrlDraft = state.profile?.photo_url || '';
+  state.pendingFile = null;
   const stats = meData.stats || { users: 0, matches: 0 };
   els.statsPill.textContent = `${stats.users} bạn • ${stats.matches} cặp`;
 
-  renderProfileForm();
+  renderProfileSection();
 
   if (state.profile) {
     const [{ data: feedData }, { data: matchData }] = await Promise.all([
@@ -219,6 +329,37 @@ async function loadAll() {
   renderMatches();
 }
 
+document.getElementById('editProfileBtn').addEventListener('click', () => {
+  state.editing = true;
+  state.photoUrlDraft = state.profile?.photo_url || '';
+  state.pendingFile = null;
+  renderProfileSection();
+});
+
+els.cancelEditBtn.addEventListener('click', () => {
+  state.editing = false;
+  state.pendingFile = null;
+  state.photoUrlDraft = state.profile?.photo_url || '';
+  renderProfileSection();
+});
+
+els.photoInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  state.pendingFile = file;
+  state.photoUrlDraft = URL.createObjectURL(file);
+  setPhotoBox(els.photoPreviewImg, els.photoPreviewEmpty, null, state.photoUrlDraft, '');
+  els.removePhotoBtn.classList.remove('hidden');
+});
+
+els.removePhotoBtn.addEventListener('click', () => {
+  state.pendingFile = null;
+  state.photoUrlDraft = '';
+  els.photoInput.value = '';
+  setPhotoBox(els.photoPreviewImg, els.photoPreviewEmpty, null, '', '');
+  els.removePhotoBtn.classList.add('hidden');
+});
+
 els.profileForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   els.formMsg.textContent = '';
@@ -231,31 +372,45 @@ els.profileForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  const saveBtn = document.getElementById('saveProfileBtn');
-  saveBtn.disabled = true;
-  const { error } = await sb.rpc('upsert_my_profile', {
-    p_token: state.token,
-    p_nickname: document.getElementById('nickname').value,
-    p_faculty: document.getElementById('faculty').value,
-    p_cohort: document.getElementById('cohort').value,
-    p_gender: document.getElementById('gender').value,
-    p_looking_for: document.getElementById('lookingFor').value,
-    p_goal: document.getElementById('goal').value,
-    p_bio: document.getElementById('bio').value,
-    p_ig: ig,
-    p_fb: fb,
-    p_tt: tt,
-  });
-  saveBtn.disabled = false;
+  els.saveProfileBtn.disabled = true;
+  try {
+    let finalPhotoUrl = state.photoUrlDraft;
+    if (state.pendingFile) {
+      els.formMsg.textContent = 'Đang tải ảnh lên...';
+      const compressed = await compressImage(state.pendingFile);
+      const path = `${state.token}_${Date.now()}.jpg`;
+      const { error: upErr } = await sb.storage.from('photos').upload(path, compressed, {
+        contentType: 'image/jpeg',
+        upsert: true,
+      });
+      if (upErr) throw upErr;
+      finalPhotoUrl = sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+    }
 
-  if (error) {
-    els.formMsg.textContent = 'Không lưu được: ' + error.message;
-    return;
+    const { error } = await sb.rpc('upsert_my_profile', {
+      p_token: state.token,
+      p_nickname: document.getElementById('nickname').value,
+      p_faculty: document.getElementById('faculty').value,
+      p_cohort: document.getElementById('cohort').value,
+      p_gender: document.getElementById('gender').value,
+      p_looking_for: document.getElementById('lookingFor').value,
+      p_goal: document.getElementById('goal').value,
+      p_bio: document.getElementById('bio').value,
+      p_photo_url: finalPhotoUrl,
+      p_ig: ig,
+      p_fb: fb,
+      p_tt: tt,
+    });
+    if (error) throw error;
+
+    state.editing = false;
+    els.formMsg.textContent = 'Đã đăng hồ sơ thành công!';
+    await loadAll();
+  } catch (err) {
+    els.formMsg.textContent = 'Không lưu được: ' + (err.message || err);
+  } finally {
+    els.saveProfileBtn.disabled = false;
   }
-
-  els.formMsg.textContent = 'Đã lưu thẻ thành công!';
-  await loadAll();
-  switchTab('discover');
 });
 
 els.skipBtn.addEventListener('click', () => {
@@ -311,14 +466,18 @@ document.getElementById('restoreTokenBtn').addEventListener('click', async () =>
   }
   localStorage.setItem(TOKEN_KEY, val);
   state.token = val;
+  state.editing = false;
   await loadAll();
-  alert(state.profile ? 'Đã khôi phục hồ sơ thành công!' : 'Không tìm thấy hồ sơ với mã này.');
+  alert(state.profile ? 'Đã khôi phục trang cá nhân thành công!' : 'Không tìm thấy hồ sơ với mã này.');
 });
 
 els.deleteProfileBtn.addEventListener('click', async () => {
-  if (!confirm('Bạn chắc chắn muốn xóa thẻ của mình khỏi hệ thống?')) return;
+  if (!confirm('Bạn chắc chắn muốn xóa hồ sơ của mình khỏi hệ thống?')) return;
   await sb.rpc('delete_my_profile', { p_token: state.token });
   state.profile = null;
+  state.editing = false;
+  state.photoUrlDraft = '';
+  state.pendingFile = null;
   els.profileForm.reset();
   await loadAll();
 });

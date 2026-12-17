@@ -20,16 +20,16 @@
     <nav class="tabs" aria-label="Điều hướng">
       <button class="tab active" data-tab="discover">Khám phá</button>
       <button class="tab" data-tab="matches">Đã ghép <span class="badge hidden" id="matchBadge">0</span></button>
-      <button class="tab" data-tab="profile">Hồ sơ</button>
+      <button class="tab" data-tab="profile">Trang cá nhân</button>
     </nav>
 
     <main>
       <!-- Tab 1: Khám phá -->
       <section id="tab-discover" class="panel active">
         <div id="discoverNeedProfile" class="card empty-card hidden">
-          <h2>Tạo thẻ của bạn trước nhé</h2>
-          <p>Chỉ mất 15 giây, không cần mật khẩu hay email. Nhập Biệt danh, Khoa/Khóa và ít nhất 1 kênh IG/FB/TikTok (được ẩn mặc định).</p>
-          <button class="btn primary" id="goCreateProfileBtn">Tạo thẻ ngay</button>
+          <h2>Đăng thẻ của bạn trước nhé</h2>
+          <p>Chỉ mất 15 giây, không cần mật khẩu hay email. Thêm ảnh, Khoa/Khóa và ít nhất 1 kênh IG/FB/TikTok (được ẩn mặc định).</p>
+          <button class="btn primary" id="goCreateProfileBtn">Đăng profile ngay</button>
         </div>
 
         <div id="discoverCardWrap" class="hidden">
@@ -41,6 +41,16 @@
             </div>
             <h2 class="card-name" id="cardName"></h2>
             <p class="card-gender" id="cardGender"></p>
+
+            <!-- Ảnh to ở giữa thẻ -->
+            <div class="hero-photo-box" id="cardPhotoBox">
+              <img id="cardPhotoImg" class="hero-photo hidden" alt="Ảnh hồ sơ" />
+              <div id="cardPhotoPlaceholder" class="hero-placeholder">
+                <span id="cardInitial">?</span>
+                <small>Bạn này chưa đăng ảnh</small>
+              </div>
+            </div>
+
             <p class="card-bio" id="cardBio"></p>
             <div class="lock-notice">🔒 IG / FB / TikTok sẽ tự mở khóa nếu cả 2 cùng bấm Thích</div>
           </article>
@@ -53,7 +63,7 @@
 
         <div id="discoverEmpty" class="card empty-card hidden">
           <h2>Đã xem hết thẻ hiện có</h2>
-          <p>Rủ thêm bạn bè trong trường vào tạo thẻ hoặc bấm làm mới để kiểm tra thẻ mới nhé.</p>
+          <p>Rủ thêm bạn bè trong trường vào đăng profile hoặc bấm làm mới để kiểm tra thẻ mới nhé.</p>
           <button class="btn ghost" id="refreshFeedBtn">Làm mới danh sách</button>
         </div>
       </section>
@@ -67,11 +77,60 @@
         </div>
       </section>
 
-      <!-- Tab 3: Hồ sơ -->
+      <!-- Tab 3: Trang cá nhân -->
       <section id="tab-profile" class="panel">
+        <!-- Chế độ Xem Trang cá nhân -->
+        <div id="profileViewWrap" class="hidden">
+          <div class="card profile-card">
+            <div class="my-page-head">
+              <span class="live-dot">● Đang hiển thị trên bảng ghép đôi</span>
+            </div>
+            <div class="card-tags" id="myTags"></div>
+            <h2 class="card-name" id="myName"></h2>
+            <p class="card-gender" id="myMeta"></p>
+
+            <div class="hero-photo-box">
+              <img id="myPhotoImg" class="hero-photo hidden" alt="Ảnh của bạn" />
+              <div id="myPhotoPlaceholder" class="hero-placeholder">
+                <span id="myInitial">?</span>
+                <small>Bạn chưa đăng ảnh</small>
+              </div>
+            </div>
+
+            <p class="card-bio" id="myBio"></p>
+            <div class="my-socials-box">
+              <p class="social-title">Liên hệ của bạn (chỉ mở khi đã Match):</p>
+              <div id="mySocialList" class="match-links"></div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn ghost" id="goExploreBtn">Đi khám phá</button>
+            <button type="button" class="btn primary" id="editProfileBtn">Chỉnh sửa profile</button>
+          </div>
+        </div>
+
+        <!-- Chế độ Đăng / Chỉnh sửa Profile -->
         <form id="profileForm" class="card form-card">
-          <h2 id="formTitle">Tạo thẻ hồ sơ</h2>
-          <p class="hint">Không cần mật khẩu. Trình duyệt sẽ tự nhớ hồ sơ của bạn.</p>
+          <h2 id="formTitle">Đăng profile của bạn</h2>
+          <p class="hint">Không cần mật khẩu. Trình duyệt sẽ tự nhớ trang cá nhân của bạn.</p>
+
+          <div class="photo-uploader">
+            <div class="hero-photo-box preview-box">
+              <img id="photoPreviewImg" class="hero-photo hidden" alt="Xem trước ảnh" />
+              <div id="photoPreviewEmpty" class="hero-placeholder">
+                <span>📷</span>
+                <small>Ảnh to ở giữa thẻ của bạn</small>
+              </div>
+            </div>
+            <div class="photo-controls">
+              <label class="btn ghost small upload-label">
+                Chọn ảnh từ máy
+                <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" hidden />
+              </label>
+              <button type="button" class="btn ghost small hidden" id="removePhotoBtn">Xóa ảnh</button>
+            </div>
+          </div>
 
           <label>
             Biệt danh *
@@ -141,12 +200,15 @@
           </div>
 
           <p class="form-msg" id="formMsg"></p>
-          <button type="submit" class="btn primary full" id="saveProfileBtn">Lưu thẻ hồ sơ</button>
+          <div class="form-actions">
+            <button type="button" class="btn ghost hidden" id="cancelEditBtn">Hủy</button>
+            <button type="submit" class="btn primary full" id="saveProfileBtn">Đăng profile</button>
+          </div>
         </form>
 
         <div class="card recovery-card">
           <h3>Mã khôi phục cá nhân</h3>
-          <p class="hint">Lưu mã này lại nếu bạn muốn mở lại thẻ của mình trên điện thoại/trình duyệt khác.</p>
+          <p class="hint">Lưu mã này lại nếu bạn muốn mở lại trang cá nhân trên điện thoại/trình duyệt khác.</p>
           <div class="code-row">
             <code id="myTokenDisplay"></code>
             <button type="button" class="btn ghost small" id="copyTokenBtn">Sao chép</button>
